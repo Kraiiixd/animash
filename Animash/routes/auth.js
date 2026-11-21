@@ -37,7 +37,7 @@ function safeNext(next) {
 }
 
 function noDb(res) {
-    return res.status(503).render('error', { error: 'Fitur akun belum aktif: DATABASE_URL belum dikonfigurasi.' })
+    return res.status(503).render('error', { error: 'Fitur akun belum aktif: DB_HOST belum dikonfigurasi.' })
 }
 
 /* ==================== REGISTER & LOGIN PASSWORD ==================== */

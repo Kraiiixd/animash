@@ -1,4 +1,5 @@
 require('dotenv').config({ path: require('path').join(__dirname, '.env') })
+require('dotenv').config() // .env panel (root) berisi DB_* dari database panel
 const express = require('express')
 const path = require('path')
 const fs = require('fs')
@@ -107,7 +108,7 @@ app.use((err, req, res, next) => {
 if (require.main === module) {
     app.listen(port, () => {
         console.log(`Animash running at http://localhost:${port}`)
-        if (!db.enabled()) console.log('[Animash] Mode tanpa database (DATABASE_URL kosong): fitur publik normal, akun/EXP/admin nonaktif.')
+        if (!db.enabled()) console.log('[Animash] Mode tanpa database (DB_HOST kosong): fitur publik normal, akun/EXP/admin nonaktif.')
     })
 }
 

@@ -19,7 +19,7 @@ function sinceDay(days) {
 
 router.get('/', async (req, res) => {
     if (!db.enabled()) {
-        return res.status(503).render('error', { error: 'Leaderboard butuh database (DATABASE_URL belum diset).' })
+        return res.status(503).render('error', { error: 'Leaderboard butuh database (DB_HOST belum diset).' })
     }
     const p = PERIODS[req.query.p] ? req.query.p : 'harian'
     const period = PERIODS[p]

@@ -86,7 +86,7 @@ async function attachUser(req, res, next) {
 
 async function requireAdmin(req, res, next) {
     if (!db.enabled()) {
-        return res.status(503).render('error', { error: 'DATABASE_URL belum dikonfigurasi — panel admin nonaktif.' })
+        return res.status(503).render('error', { error: 'Database belum dikonfigurasi (DB_HOST kosong) — panel admin nonaktif.' })
     }
     const u = req.authUser
     if (!u) return res.redirect('/login?next=' + encodeURIComponent(req.originalUrl || '/admin'))
