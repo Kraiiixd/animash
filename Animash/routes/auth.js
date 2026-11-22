@@ -73,7 +73,7 @@ router.post('/register', async (req, res) => {
         setSessionCookie(res, req, USER_COOKIE, s.token)
         res.redirect('/level')
     } catch (e) {
-        const taken = e && e.code === '23505'
+        const taken = e && (e.code === 'ER_DUP_ENTRY' || e.errno === 1062)
         res.status(taken ? 409 : 500).render('register', {
             active: '', username, email, google: googleEnabled(),
             error: taken ? 'Username sudah dipakai, coba yang lain.' : 'Gagal mendaftar, coba lagi.'
