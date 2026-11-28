@@ -1,31 +1,36 @@
-const handler = async (m, { conn, args, usedPrefix, command }) => {
-  if (!args[0]) return m.reply(`Contoh:\n${usedPrefix + command} on/off`);
-  const chat = global.db.data.chats[m.chat];
-  const isOn = args[0].toLowerCase() === 'on';
+const { getGroup, setGroup } = require('../../lib/groups')
 
-  chat.antilink = isOn;
-  m.reply(`✅ Antilink berhasil di${isOn ? 'aktifkan' : 'nonaktifkan'}.`);
-};
+const modes = { on: 'wa', wa: 'wa', all: 'all', off: 'off' }
+const names = { wa: 'link grup WhatsApp', all: 'semua link', off: 'mati' }
 
-handler.before = async (m, { conn, isBotAdmin, isAdmin, isOwner }) => {
-  if (!m.isGroup || !global.db.data.chats[m.chat]?.antilink || isAdmin || isOwner || !isBotAdmin) return;
+module.exports = {
+  name: 'antilink',
+  command: ['antilink'],
+  category: 'group',
+  desc: 'Hapus link yang dikirim member',
+  usage: 'wa|all|off',
+  admin: true,
+  run: async ({ from, args, prefix, isBotAdmin, reply }) => {
+    const mode = modes[(args[0] || '').toLowerCase()]
 
-  if (/chat\.whatsapp\.com/i.test(m.text)) {
-    await conn.sendMessage(m.chat, { delete: m.key });
-    
-    // FIX: Normalisasi JID untuk menghindari LID
-    const senderJid = conn.getJid ? conn.getJid(m.sender) : conn.decodeJid(m.sender);
-    const senderNormal = senderJid.endsWith('@lid') ? m.sender : senderJid;
-    const senderNum = senderNormal.split('@')[0];
-    
-    await conn.sendMessage(m.chat, { text: `⚠️ @${senderNum} dilarang mengirim link grup!`, mentions: [senderNormal] });
+    if (!mode) {
+      return reply(
+        [
+          '*ANTILINK*',
+          `Status: ${names[getGroup(from).antilink]}`,
+          '',
+          `${prefix}antilink wa  - hapus link grup WhatsApp`,
+          `${prefix}antilink all - hapus semua link`,
+          `${prefix}antilink off - matikan`
+        ].join('\n')
+      )
+    }
+
+    if (mode !== 'off' && !isBotAdmin) {
+      return reply('Jadikan bot sebagai admin grup dulu supaya bisa menghapus pesan.')
+    }
+
+    setGroup(from, { antilink: mode })
+    await reply(`Antilink: ${names[mode]}.`)
   }
-};
-
-handler.help = ['antilink on/off'];
-handler.tags = ['group'];
-handler.command = /^(antilink)$/i;
-handler.group = true;
-handler.admin = true;
-
-export default handler;
+}

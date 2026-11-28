@@ -1,13 +1,19 @@
-const handler = async (m, { conn, isOwner, isAdmin }) => {
-  if (!(isAdmin || isOwner)) return global.dfail('admin', m, conn);
-  const meta    = await conn.groupMetadata(m.chat);
-  const members = meta.participants.map((p) => p.id);
-  const text    = m.text || `📢 *Tag All Member* ${meta.subject}`;
-  const mentions = members.map((j) => `@${j.split('@')[0]}`).join(' ');
-  await conn.sendMessage(m.chat, { text: `${text}\n\n${mentions}`, mentions: members }, { quoted: m });
-};
-handler.help    = ['tagall'];
-handler.tags    = ['group'];
-handler.command = /^(tagall|tgall|tag)$/i;
-handler.group   = true;
-export default handler;
+const { userOf } = require('../../lib/utils')
+
+module.exports = {
+  name: 'tagall',
+  command: ['tagall'],
+  category: 'group',
+  desc: 'Tag semua member',
+  usage: '[pesan]',
+  admin: true,
+  run: async ({ sock, msg, from, text, groupMetadata }) => {
+    const ids = groupMetadata.participants.map((p) => p.id)
+    const list = ids.map((id) => `• @${userOf(id)}`).join('\n')
+    await sock.sendMessage(
+      from,
+      { text: `${text || 'Tag semua member'}\n\n${list}`, mentions: ids },
+      { quoted: msg }
+    )
+  }
+}

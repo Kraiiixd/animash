@@ -1,49 +1,21 @@
-const handler = async (m, { conn, isOwner, isAdmin, isBotAdmin }) => {
-  if (!(isAdmin || isOwner)) return global.dfail('admin', m, conn);
-  if (!isBotAdmin)           return global.dfail('botAdmin', m, conn);
+const { getTargets, isBot } = require('../../lib/utils')
+const fmt = require('../../lib/fmt')
 
-  // FIX: Helper untuk normalisasi JID
-  const getJid = (raw) => conn.getJid ? conn.getJid(raw) : conn.decodeJid(raw);
+module.exports = {
+  name: 'kick',
+  command: ['kick'],
+  category: 'group',
+  desc: 'Keluarkan member',
+  usage: '@user / reply',
+  admin: true,
+  botAdmin: true,
+  run: async ({ sock, msg, from, sender, args, prefix, reply }) => {
+    const targets = getTargets(msg, args).filter((j) => !isBot(sock, j))
+    if (!targets.length) return reply(`Tag atau reply member yang mau dikeluarkan.\nContoh: ${prefix}kick @user`)
 
-  const ownerGroup = m.chat.split('-')[0] + '@s.whatsapp.net';
-  let targets = [];
-
-  // 1. Jika reply pesan
-  if (m.quoted) {
-    const rawJid = m.quoted.sender;
-    const usr = getJid(rawJid); // Normalisasi
-    if (usr === ownerGroup || usr === conn.user?.id || usr === m.chat) return m.reply('Tidak bisa kick itu!');
-    targets.push(usr);
+    const res = await sock.groupParticipantsUpdate(from, targets, 'remove')
+    const ok = res.filter((r) => String(r.status) === '200').length
+    const card = await fmt.groupCard(sock, from, { icon: '🦵', title: 'Member dikeluarkan', by: sender, targets, ok, total: targets.length, note: ok < targets.length ? 'Sebagian gagal: target mungkin admin/pembuat grup, atau sudah keluar.' : '' })
+    await sock.sendMessage(from, { text: card.text, mentions: card.mentions }, { quoted: msg })
   }
-  // 2. Jika mention
-  else if (m.mentionedJid?.length) {
-    targets = m.mentionedJid.map(u => getJid(u)).filter(u => u !== ownerGroup && !u.includes(conn.user?.id) && u !== m.chat);
-  }
-
-  if (!targets.length) return m.reply('Tag user atau reply pesan yang mau dikick!');
-
-  // 3. Eksekusi Kick
-  const kicked = [];
-  for (const u of targets) {
-    // Pastikan format JID valid (akhiri @s.whatsapp.net)
-    const finalJid = u.endsWith('@s.whatsapp.net') ? u : (u.split('@')[0] + '@s.whatsapp.net');
-    try {
-      await conn.groupParticipantsUpdate(m.chat, [finalJid], 'remove');
-      kicked.push(finalJid);
-    } catch (e) {
-      console.error('[Kick Error]', e);
-    }
-  }
-
-  if (kicked.length > 0) {
-    await m.reply(`✅ Berhasil kick @${kicked[0].split('@')[0]}`, { mentions: kicked });
-  } else {
-    m.reply('Gagal menendang user.');
-  }
-};
-handler.help     = ['kick @user'];
-handler.tags     = ['group'];
-handler.command  = /^(kick|remove|tendang)$/i;
-handler.group    = true;
-handler.botAdmin = true;
-export default handler;
+}

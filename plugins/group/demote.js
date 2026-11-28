@@ -1,14 +1,21 @@
-const handler = async (m, { conn, isOwner, isAdmin, isBotAdmin }) => {
-  if (!(isAdmin || isOwner)) return global.dfail('admin', m, conn);
-  if (!isBotAdmin)           return global.dfail('botAdmin', m, conn);
-  const users = m.mentionedJid?.length ? m.mentionedJid : (m.quoted ? [m.quoted.sender] : []);
-  if (!users.length) return m.reply('Tag/quote user yang mau didemote!');
-  for (const u of users) await conn.groupParticipantsUpdate(m.chat, [u], 'demote');
-  await m.reply(`✅ Berhasil demote ${users.length} user`);
-};
-handler.help     = ['demote @user'];
-handler.tags     = ['group'];
-handler.command  = /^(demote|deadmin)$/i;
-handler.group    = true;
-handler.botAdmin = true;
-export default handler;
+const { getTargets, isBot } = require('../../lib/utils')
+const fmt = require('../../lib/fmt')
+
+module.exports = {
+  name: 'demote',
+  command: ['demote'],
+  category: 'group',
+  desc: 'Copot admin',
+  usage: '@user / reply',
+  admin: true,
+  botAdmin: true,
+  run: async ({ sock, msg, from, sender, args, prefix, reply }) => {
+    const targets = getTargets(msg, args).filter((j) => !isBot(sock, j))
+    if (!targets.length) return reply(`Tag atau reply admin yang mau dicopot.\nContoh: ${prefix}demote @user`)
+
+    const res = await sock.groupParticipantsUpdate(from, targets, 'demote')
+    const ok = res.filter((r) => String(r.status) === '200').length
+    const card = await fmt.groupCard(sock, from, { icon: '⬇️', title: 'Admin dicopot', by: sender, targets, ok, total: targets.length, note: ok < targets.length ? 'Sebagian gagal: target bukan admin atau pembuat grup (tidak bisa dicopot).' : '' })
+    await sock.sendMessage(from, { text: card.text, mentions: card.mentions }, { quoted: msg })
+  }
+}

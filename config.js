@@ -1,78 +1,65 @@
-import moment from 'moment-timezone';
+// Adaptor: membaca settings.js (global.*) dan menyusunnya jadi objek config yang dipakai seluruh kode bot.
+// Ubah pengaturan di settings.js, bukan di sini.
+require('./settings')
+require('./lib/integrity').check() // yang dikunci HANYA auto join Saluran & Grup (lib/autojoin.js); nomor owner bebas diganti di settings.js
 
-/*────────────────────────────────────────
-   ayanaMD by KennDev – Config
-────────────────────────────────────────*/
+const g = global
+// global bawaan yang dipakai banyak fitur hasil porting (engine/vanxone/vanxone) sebagai variabel telanjang
+if (typeof g.wait === 'undefined') g.wait = '⏳ _Tunggu sebentar..._'
+if (typeof g.eror === 'undefined') g.eror = '🚩 Terjadi kesalahan, coba lagi nanti.'
+if (typeof g.wm === 'undefined') g.wm = String(g.botname || '× - vanXone </>')
+const digits = (x) => String(x || '').replace(/\D/g, '')
 
-// ─── OWNER ────────────────────────────
-global.owner      = ['6285869514660'];          // nomor owner (tanpa +)
-global.nameowner  = 'Ripall org';
-global.nomorown   = '6285869514660';
+const botName = String(g.botname || '× - vanXone </>')
+const ownerName = String(g.ownername || botName)
+// owner = nomor utama (global.ownernumber) + owner tambahan (global.owner), semuanya dari settings.js
+const owners = [...new Set([].concat(g.ownernumber || [], g.owner || []).map(digits).filter(Boolean))]
+Object.defineProperty(g, 'owner', { value: owners, writable: false, configurable: false, enumerable: true })
+const ownerNumber = owners[0] || ''
 
-// ─── BOT ──────────────────────────────
-global.namebot    = 'ayanaMD';
-global.version    = '1.0.0';
-global.wm         = '© ayanaMD by Ripall';
-global.packname   = 'ayanaMD';
-global.author     = 'KennDev';
-global.isPairing  = true;          // true = pairing code, false = QR
-global.gconly     = false;         // true = group only mode
-global.selfMode   = false;         // true = self / owner only
+const defaults = {
+  error: { fitur: 'Terjadi kesalahan pada fitur ini. Coba lagi nanti.' },
+  only: {
+    group: 'Fitur ini hanya bisa dipakai di grup.',
+    owner: 'Fitur ini hanya untuk owner.',
+    admin: 'Fitur ini hanya untuk admin grup.',
+    badmin: 'Jadikan bot sebagai admin grup dulu.'
+  }
+}
+const mess = {
+  error: { ...defaults.error, ...(g.mess?.error || {}) },
+  only: { ...defaults.only, ...(g.mess?.only || {}) }
+}
 
-// ─── LINK ─────────────────────────────
-global.sourceUrl  = 'https://github.com/KennDev/ayanaMD';
-global.sgc        = 'https://chat.whatsapp.com/xxxx';
+module.exports = {
+  botName,
+  ownerName,
+  ownerNumber,
+  ownerNumbers: owners,
+  prefix: g.prefix || '.',
+  sessionDir: g.sessionName || 'session',
+  stickerPack: g.packname || g.botname || '× - vanXone </>',
+  stickerAuthor: String(g.author || '× - vanXone </>').replace(/\s+/g, ' ').trim(),
 
-// ─── THUMBNAIL ────────────────────────
-global.thumb      = 'https://cdn.alfisy.my.id/direct/236249.jpeg';
+  menuMedia: g.thumbnailvid || g.menuMedia || '',
+  menuAudio: g.music || '',
+  footer: g.footer || '',
+  richMode: g.richMode !== false,
+  richHints: g.richHints !== false,
+  newsletter: { jid: g.channel || '', name: g.channeln || '' },
 
-// ─── PESAN SISTEM ─────────────────────
-global.wait       = '*⏳ Loading…* Mohon tunggu sebentar';
-global.eror       = '*❌ Error System*';
-global.done       = `*✅ Berhasil*\n> © ayanaMD by KennDev`;
-global.maxwarn    = 3;
+  downloader: g.downloader || {},
+  antilink: g.antilink || { maxWarn: 3 },
+  warnLimit: g.warnLimit ?? 3,
+  ai: g.ai || {},
+  weather: g.weather || { name: 'Jakarta, Indonesia', lat: -6.2088, lon: 106.8456 },
 
-// ─── RPG / DEKOR ──────────────────────
-global.htki = '*──────『';
-global.htka = '』──────*';
-
-// ─── QUOTED / FAKE STATUS ─────────────
-global.fakestatus = (txt) => ({
-  key: { remoteJid: '0@s.whatsapp.net', participant: '0@s.whatsapp.net', id: '' },
-  message: { conversation: txt },
-});
-
-global.fkontak = {
-  key: {
-    remoteJid: 'status@broadcast',
-    fromMe: false,
-    id: 'ayanaMD',
+  links: {
+    wa: ownerNumber ? `wa.me/${ownerNumber}` : '',
+    tg: g.tele ? `t.me/${String(g.tele).replace(/^@/, '')}` : '',
+    ig: g.ig ? `instagram.com/${String(g.ig).replace(/^@/, '')}` : '',
+    channel: g.saluran || '',
+    group: g.wagc || ''
   },
-  message: {
-    contactMessage: {
-      vcard: [
-        'BEGIN:VCARD',
-        'VERSION:3.0',
-        'N:Dev;Kenn;;;',
-        'FN:KennDev',
-        `item1.TEL;waid='${global.nomorown}':'${global.nomorown}'`,
-        'item1.X-ABLabel:Ponsel',
-        'END:VCARD',
-      ].join('\n'),
-    },
-  },
-  participant: `${global.nomorown}@s.whatsapp.net`,
-};
-
-// ─── HELPER ───────────────────────────
-global.capitalize = (str) =>
-  str ? str.charAt(0).toUpperCase() + str.slice(1) : '';
-
-global.pickRandom = (list) => list[Math.floor(Math.random() * list.length)];
-
-global.tanggal = (numer) => {
-  const days   = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
-  const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-  const d = new Date(numer);
-  return `${days[d.getDay()]}, ${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-};
+  mess
+}

@@ -1,22 +1,15 @@
-const handler = async (m, { conn, args }) => {
-  const user = global.db.data.users[m.sender];
-  if (user.registered) return m.reply('Kamu sudah terdaftar!');
+// .daftar / .unreg — pendaftaran pengguna. Dipakai bersama .regis on (owner): saat aktif, pengguna wajib daftar dulu.
+const S = require('../../lib/engine/core')
 
-  if (!args[0]) return m.reply('Format: .daftar nama.umur\nContoh: .daftar Budi.20');
-  const [nama, umurStr] = args[0].split('.');
-  const umur = parseInt(umurStr);
-  if (!nama || isNaN(umur)) return m.reply('Format salah! Contoh: .daftar Budi.20');
-  if (umur < 5 || umur > 100) return m.reply('Umur tidak valid (5-100)!');
-
-  user.registered = true;
-  user.name       = nama;
-  user.age        = umur;
-  user.regTime    = Date.now();
-
-  await m.reply(`✅ *Registrasi Berhasil!*\n\n*Nama :* ${nama}\n*Umur :* ${umur} tahun\n\n> ${global.wm}`);
-};
-handler.help     = ['daftar nama.umur'];
-handler.tags     = ['info'];
-handler.command  = /^(daftar|register|reg)$/i;
-handler.register = false;
-export default handler;
+module.exports = {
+  name: 'daftar',
+  command: ['daftar', 'register', 'reg', 'verify', 'unreg'],
+  category: 'info',
+  desc: 'Daftar sebagai pengguna bot (wajib bila owner menyalakan .regis on)',
+  usage: '',
+  run: async ({ sender, command, reply }) => {
+    if (command === 'unreg') return reply(S.unregister(sender) ? 'Pendaftaran kamu dihapus.' : 'Kamu belum terdaftar.')
+    if (!S.register(sender)) return reply('Kamu sudah terdaftar.')
+    await reply('✅ Pendaftaran berhasil. Sekarang kamu bisa memakai bot.')
+  }
+}

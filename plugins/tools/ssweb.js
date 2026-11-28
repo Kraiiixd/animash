@@ -1,56 +1,88 @@
-import axios from 'axios';
+// Port dari 'plugin baru' (ssweb.js) — logika & teks output sama dengan plugin asal; dijalankan lewat lib/vanxone.js.
+const S = require('../../lib/engine/core')
+const handler = async (m, { sock, text, args, usedPrefix, command, reply }) => {
+	const botName = global.namaBot;
+	let inputUrl = args[0] || (m.quoted ? (m.quoted.text || '') : '');
+	let device = 'desktop';
 
-const handler = async (m, { conn, args, text, usedPrefix, command }) => {
-  if (!text) {
-    return m.reply(`┌─⭓「 *SCREENSHOT WEB* 」\n│\n│ Screenshot halaman website\n│\n│ Contoh:\n│ ${usedPrefix + command} https://google.com\n│ ${usedPrefix + command} https://github.com\n│\n│ Tipe: desktop (default), mobile, tablet\n│ ${usedPrefix + command} type=mobile | https://google.com\n└───────────────⭓`);
-  }
+	// Mengatur jenis device berdasarkan perintah khusus (sshp/sspc) atau argumen
+	if (command === 'sshp') {
+		device = 'mobile';
+	} else if (command === 'sspc') {
+		device = 'desktop';
+	} else if (args.length > 1) {
+		const devInput = args[1].toLowerCase();
+		if (['desktop', 'mobile', 'tablet'].includes(devInput)) {
+			device = devInput;
+		}
+	} else if (/--(mobile|tablet|desktop)/i.test(text)) {
+		const match = text.match(/--(mobile|tablet|desktop)/i);
+		device = match[1].toLowerCase();
+		inputUrl = text.replace(/--(mobile|tablet|desktop)/gi, '').trim();
+	}
 
-  await m.reply(global.wait);
+	if (!inputUrl) {
+		return reply(
+			`🌐 *SCREENSHOT WEBSITE*\n\n` +
+			`Masukkan URL website yang ingin diambil tangkapan layarnya.\n\n` +
+			`*Contoh:* ${usedPrefix + command} https://google.com mobile\n` +
+			`*Pilihan Device:* desktop, mobile, tablet`
+		);
+	}
 
-  try {
-    let type = 'mobile';
-    let url = text;
+	const cleanUrl = inputUrl.trim();
+	const targetUrl = /^https?:\/\//i.test(cleanUrl) ? cleanUrl : `https://${cleanUrl}`;
 
-    if (text.includes('type=')) {
-      const parts = text.split('|').map(p => p.trim());
-      const typePart = parts[0];
-      url = parts[1] || parts[0];
-      type = typePart.match(/type=(\S+)/)?.[1] || 'mobile';
-    }
+	await sock.sendMessage(m.chat, { react: { text: '⏳', key: m.key } }).catch(() => null);
 
-    // Validasi URL
-    if (!url.startsWith('http')) {
-      url = 'https://' + url;
-    }
+	try {
+		const apiUrl = global.API('kyzz', '/api/tools/ssweb', { url: targetUrl, device }, 'apikey');
+		const res = await fetch(apiUrl);
+		if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-    const { data, headers } = await axios.get('https://api.alfisy.my.id/api/tools/ssweb', {
-      params: { url, type },
-      responseType: 'arraybuffer',
-      timeout: 60000,
-    });
+		const json = await res.json();
+		if (!json.status || !json.result || !json.result.screenshot_url) {
+			throw new Error(json.message || 'Gagal mengambil screenshot dari API.');
+		}
 
-    const buffer = Buffer.from(data);
-    const contentType = headers['content-type'];
+		const screenshotUrl = json.result.screenshot_url;
+		const imgRes = await fetch(screenshotUrl);
+		if (!imgRes.ok) throw new Error('Gagal mengunduh gambar hasil screenshot.');
 
-    if (buffer.length < 100) {
-      return m.reply('❌ Gagal screenshot. API timeout atau website tidak bisa diakses.');
-    }
+		const imgBuffer = Buffer.from(await imgRes.arrayBuffer());
 
-    await conn.sendMessage(m.chat, {
-      image: buffer,
-      mimetype: contentType || 'image/png',
-      caption: `┌─⭓「 *SCREENSHOT WEB* 」\n│\n│ 🌐 *URL:* ${url}\n│ 📱 *Type:* ${type}\n│\n└───────────────⭓\n> ${global.wm}`,
-    }, { quoted: m });
+		const caption = [
+			'🌐 *SCREENSHOT WEBSITE*',
+			'----------------------------------------',
+			`🔗 *URL:* ${json.result.target_url || targetUrl}`,
+			`📱 *Device:* ${json.result.device || device}`,
+			`📦 *Size:* ${json.result.size || '-'}`,
+			`📐 *Dimensions:* ${json.result.dimensions ? `${json.result.dimensions.width}x${json.result.dimensions.height}` : '-'}`,
+			'----------------------------------------',
+			`© ${botName}`
+		].join('\n');
 
-  } catch (e) {
-    console.error('[SSWeb Error]', e);
-    await m.reply(`❌ Terjadi error: ${e.message}`);
-  }
+		await sock.sendMessage(
+			m.chat,
+			{
+				image: imgBuffer,
+				caption
+			},
+			{ quoted: m }
+		);
+
+		await sock.sendMessage(m.chat, { react: { text: '✨', key: m.key } }).catch(() => null);
+
+	} catch (e) {
+		console.error('[SSWEB ERROR]:', e);
+		await sock.sendMessage(m.chat, { react: { text: '❌', key: m.key } }).catch(() => null);
+		return reply(`Gagal mengambil tangkapan layar website:\n> ${e.message || e}`);
+	}
 };
 
-handler.help = ['ssweb <url>'];
+handler.help = ['ssweb <url> [device]', 'sshp <url>', 'sspc <url>'];
 handler.tags = ['tools'];
-handler.command = /^(ssweb|screenshot|ss|sswebmobile)$/i;
-handler.limit = 1;
+handler.command = ['ssweb', 'sshp', 'sspc', 'screenshot'];
+handler.limit = true;
 
-export default handler;
+module.exports = S.wrap(handler, {"category": "tools", "extra": ["ss"]})
